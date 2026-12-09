@@ -46,15 +46,12 @@ Bestellsystem_...Konzept_Kompakt.pdf Fachliches Konzept
 
 ## Branch- und Pull-Request-Workflow
 
-Nie direkt auf `main` pushen.
+Einfach direkt auf `main` pushen.
 
 1. Ticket im [Board](https://github.com/Tarik-g/bestellsystem/projects) wählen und dir zuweisen.
 2. `git switch main && git pull`
-3. `git switch -c feature/kurze-beschreibung` (auch `fix/`, `docs/`, `chore/`)
+3. `./mvnw test` ausführen.
 4. Committen und pushen.
-5. Vor dem PR: `main` einarbeiten und `./mvnw test` ausführen.
-6. Pull Request gegen `main` öffnen: kurz beschreiben, was sich ändert, Ticket verlinken (`Closes #Nr`).
-7. Nach der Freigabe mergt der Autor per **Squash and merge** und löscht den Branch.
 
 ## Commits
 
@@ -65,8 +62,5 @@ Nie direkt auf `main` pushen.
 
 ## Reviews
 
-- Mindestens **1 Approve** von einem anderen Teammitglied, nie selbst freigeben.
-- Review beginnt innerhalb von **1 Arbeitstag**.
 - Geprüft wird: Ticket erfüllt, Code verständlich, Tests vorhanden und grün, keine Zugangsdaten im Commit.
-- Kleinigkeiten mit `Nit:` markieren, bei echten Problemen *Request changes*.
-- PRs klein halten (Richtwert unter 400 Zeilen).
+- Commits möglichst klein halten .
