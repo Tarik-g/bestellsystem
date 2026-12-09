@@ -60,5 +60,5 @@
 ## Betriebsanforderungen
 - Dauerbetrieb oder wird manchmal der Strom abgeschaltet im Container, wenn nichts los ist? 
 
-## Beschlüsse: 
+## Änderungen: 
 
