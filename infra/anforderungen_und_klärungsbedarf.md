@@ -12,7 +12,7 @@
  	- Pi 5 Neupreis 190 €, gebraucht 140-165 €
 - gebrauchte Mini-PCs von Händlern haben bessere Preis-Leistung -> deutlich mehr Hardware für günstigeren Preis 
 	- mit 80 - 100 Euro ist man da schon gut dabei mit 8 GB RAM und enthaltener SSD
-	- Lenovo Tiny M710q (€99): https://www.ebay.de/itm/14768805670
+	- Lenovo Tiny M710q (€99): https://www.ebay.de/itm/147688056709?src=urllib
 	- Dell OptiPlex 3020 Micro (€83): https://www.ebay.de/itm/860143168714?var=617299183423 
 
 #### WLAN Reichweite
