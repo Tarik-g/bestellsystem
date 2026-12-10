@@ -7,8 +7,10 @@
 ## Hardware-Anforderungen
 ### Klärungsbedarf:
 #### Soll Server ein Raspberry PI 5 sein oder ein Mini PC
-- Raspberry PI 5 mit 8GB RAM teuer auch auf Gebrauchtmarkt und man muss SSD und Adapter noch separat kaufen
-- gebrauchte Mini-PC von Händlern haben bessere Preis-Leistung -> deutlich mehr Hardware für günstigeren Preis 
+- Raspberry PI 4 oder 5 mit 8GB RAM teuer und man muss SSD und Adapter noch zusätzlich kaufen
+	- Pi 4 Neupreis 155-180 €, gebraucht 95-120 €
+ 	- Pi 5 Neupreis 190 €, gebraucht 140-165 €
+- gebrauchte Mini-PCs von Händlern haben bessere Preis-Leistung -> deutlich mehr Hardware für günstigeren Preis 
 	- mit 80 - 100 Euro ist man da schon gut dabei mit 8 GB RAM und enthaltener SSD
 	- Lenovo Tiny M710q (€99): https://www.ebay.de/itm/14768805670
 	- Dell OptiPlex 3020 Micro (€83): https://www.ebay.de/itm/860143168714?var=617299183423 
