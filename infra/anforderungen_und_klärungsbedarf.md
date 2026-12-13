@@ -63,4 +63,7 @@
 - Dauerbetrieb oder wird manchmal der Strom abgeschaltet im Container, wenn nichts los ist? 
 
 ## Änderungen: 
-
+- Netzdiagramm überarbeiten mit den Dingen von unten 
+- 2 Access Points, wenn möglich dann mit Outdoor wegen Hitzestau und Luftfeuchtigkeit und Kälte finden (hohe Prio)
+- geeignetes Touchscreensetup finden (hohe Prio)
+- geeigneten Bondrucker finden (mittel)
