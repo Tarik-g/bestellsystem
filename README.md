@@ -56,7 +56,7 @@ npm run dev                   # http://localhost:5173
 **Health-Check:**
 
 ```bash
-curl http://localhost:8081/actuator/health    # {"status":"UP"}
+curl http://localhost:8081/actuator/health    # "status":"UP"
 ```
 
 ## Tests und Formatierung
@@ -89,7 +89,7 @@ Einfach direkt auf `main` pushen.
 
 1. Ticket im [Board](https://github.com/Tarik-g/bestellsystem/projects) wählen und dir zuweisen.
 2. `git switch main && git pull`
-3. cd backend && ./mvnw test und cd frontend && npm test ausführen.
+3. `cd backend && ./mvnw test` und `cd frontend && npm test` ausführen.
 4. Committen und pushen.
 
 ## Commits
