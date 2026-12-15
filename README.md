@@ -8,7 +8,7 @@ Digitales Bestellsystem für Vereinsfeste: Zwei Kassen erfassen Bestellungen, ei
 
 - **Geräte:** 2 Kassenhandys, 1 Grilltablet, Raspberry Pi (WLAN, Server, Datenbank)
 - **Zieltechnik:** React-Webapp, Spring Boot (REST + WebSockets), PostgreSQL
-- **Stand heute:** Spring-Boot-Grundgerüst mit H2-Datenbank. PostgreSQL, Security und WebSocket sind in der `pom.xml` auskommentiert. Das Frontend fehlt noch.
+- **Stand heute:** Grundgerüst mit React-Frontend, Spring-Boot-Backend und PostgreSQL (Docker Compose). H2 läuft als Standard-Profil weiter. Security und WebSocket sind in der `pom.xml` auskommentiert.
 
 ## Voraussetzungen
 
@@ -16,31 +16,70 @@ Digitales Bestellsystem für Vereinsfeste: Zwei Kassen erfassen Bestellungen, ei
 - Git
 - IntelliJ IDEA mit Lombok-Plugin und aktiviertem Annotation Processing
 - Maven ist nicht nötig, der Wrapper (`mvnw`) ist dabei
+- Docker mit Docker Compose
+- Node.js 20 oder neuer
 
 ## Starten
 
 ```bash
 git clone https://github.com/Tarik-g/bestellsystem.git
 cd bestellsystem
-./mvnw spring-boot:run      # Windows: mvnw.cmd spring-boot:run
-./mvnw test                 # Tests
+cp .env.example .env          # Windows: copy .env.example .env
 ```
 
-App: http://localhost:8081
+**Backend mit PostgreSQL:**
 
-H2-Konsole: http://localhost:8081/h2-console
-JDBC-URL `jdbc:h2:file:./data/productdb`, User `sa`, Passwort leer.
+```bash
+docker compose up -d
+cd backend
+./mvnw spring-boot:run -Dspring-boot.run.profiles=postgres   # Windows: mvnw.cmd ...
+```
 
-Achtung: `ddl-auto=create` legt das Schema bei jedem Start neu an, alle Daten sind dann weg.
+**Backend mit H2 (ohne Docker):**
+
+```bash
+cd backend
+./mvnw spring-boot:run
+```
+
+H2-Konsole: http://localhost:8081/h2-console, JDBC-URL `jdbc:h2:file:./data/productdb`, User `sa`, Passwort leer.
+Achtung: `ddl-auto=create` legt das Schema im H2-Profil bei jedem Start neu an.
+
+**Frontend:**
+
+```bash
+cd frontend
+npm ci
+npm run dev                   # http://localhost:5173
+```
+
+**Health-Check:**
+
+```bash
+curl http://localhost:8081/actuator/health    # {"status":"UP"}
+```
+
+## Tests und Formatierung
+
+```bash
+cd backend && ./mvnw test
+cd frontend && npm test
+cd frontend && npm run lint
+cd frontend && npm run format         # formatieren
+cd frontend && npm run format:check   # nur prüfen
+```
+
+Die `.env` wird nicht eingecheckt, nur `.env.example`.
 
 ## Verzeichnisstruktur
 
 ```text
-src/main/java/com/bestellsystem/     Anwendungscode
-src/main/resources/                  application.properties (Port, DB, H2)
-src/test/java/com/bestellsystem/     Tests
-data/                                H2-Datenbankdatei (lokal)
-pom.xml                              Build und Dependencies
+backend/                             Spring Boot (pom.xml, src/main, src/test)
+frontend/                            React + TypeScript (Vite)
+docker-compose.yml                   PostgreSQL für die lokale Entwicklung
+.env.example                         Vorlage für Zugangsdaten (.env nicht einchecken)
+data/                                H2-Datenbankdatei (lokal, nicht im Git)
+infra/                               Infrastruktur-Dokumente
 Bestellsystem_...Konzept_Kompakt.pdf Fachliches Konzept
 ```
 
@@ -50,7 +89,7 @@ Einfach direkt auf `main` pushen.
 
 1. Ticket im [Board](https://github.com/Tarik-g/bestellsystem/projects) wählen und dir zuweisen.
 2. `git switch main && git pull`
-3. `./mvnw test` ausführen.
+3. cd backend && ./mvnw test und cd frontend && npm test ausführen.
 4. Committen und pushen.
 
 ## Commits
