@@ -6,6 +6,11 @@
 
 ## Hardware-Anforderungen
 ### Klärungsbedarf:
+
+#### Wie groß soll der Bildschirm sein für denGrillplatz? 
+- 10,1 Zoll Tablets
+- 21 Zoll Touch-Bildschirm mit z.B. raspi dran 
+
 #### Soll Server ein Raspberry PI 5 sein oder ein Mini PC
 - Raspberry PI 4 oder 5 mit 8GB RAM teuer und man muss SSD und Adapter noch zusätzlich kaufen
 	- Pi 4 Neupreis 155-180 €, gebraucht 95-120 €
@@ -17,7 +22,8 @@
 
 #### WLAN Reichweite
 - wir werden wahrscheinlich einen Access Point brauchen damit auf Männerseite und Frauenseite die Verbindung stabil ist 
-- wir brauchen einen zentralen Platz wo wir ihn aufstellen können
+- eventuell 2 Geräte nötig, eins bei Männerseite eins bei Frauenseite,outdoorgeeignet
+	- TP-Link EAP225-Outdoor: (ca. 70€ pro Gerät): https://www.jacob.de/produkt/tp-link-eap225-outdoor-wlan-access-point-ac1200-dual-band-mu-mimo-poe-weiss-4164419/?ref=109&utm_campaign=Preisvergleich&utm_medium=cpc&utm_source=idealo 
 - am besten Power over Ethernet PoE nutzen -> dadurch sparen wir ein Netzteil und damit eine Steckdose 
 	- wir brauchen dann nur ein LAN-Kabel vom Switch zum Access Point für Stromversorgung und Datenübertragung 
 	- wir sind unabhängig wo wir den Access Point aufhängen 	
@@ -40,13 +46,16 @@
 - Batterien müsste man wenn Dauerbetrieb alle 3-4 Jahre tauschen, bei uns eher nicht der Fall 
 	- Kosten für Austausch: ca. 15 - 25 Euro
 
-### Vorraussichtliche Gesamtkosten für die Infrastruktur ohne Tablet für Grillplatz: 
+### Vorraussichtliche Gesamtkosten für die Infrastruktur ohne Tablet + Bondrucker für Grillplatz: 
 - Server: 100 € 
 - Switch: 30 € 
 - USV: 60 €
-- Access Point: 50-60 €
-- 2 LAN Kabel CU für PoE: geschätzt 15 €
-- Gesamtkosten: ca. 260 € 
+- 2 Outdoor Access Points: 140 €
+- 3 LAN Kabel
+- Bondrucker (noch nicht recherchiert aber auf Markt zwischen 100-200 Euro Geräte mit Ethernet)
+- Grillplatzsetup (100 - 250 Euro)
+
+- Gesamtkosten: ca. 330 + variable Dinge 
 
 
 ## Software-Anforderungen
