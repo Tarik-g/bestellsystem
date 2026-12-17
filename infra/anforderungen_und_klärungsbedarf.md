@@ -76,3 +76,7 @@
 - 2 Access Points, wenn möglich dann mit Outdoor wegen Hitzestau und Luftfeuchtigkeit und Kälte finden (hohe Prio)
 - geeignetes Touchscreensetup finden (hohe Prio)
 - geeigneten Bondrucker finden (mittel)
+
+- USB Stick für Backups
+- Bondrucker finden 
+- Tablet wird testweise gestellt 
