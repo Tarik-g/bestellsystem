@@ -3,6 +3,6 @@ https://www.kleinanzeigen.de/s-anzeige/elo-21-5-zoll-touchscreen-mit-raspberry-p
 
 - Alternative zum Tablet 
 
-- gehandelt von 290 auf 170 Euro für alles → Approval ?
+- runtergehandelt von 290 auf 170 Euro für alles → Approval ?
 - der Monitor kostet neuwertig zwischne 350-400 Euro
 - RASPI an sich auch
