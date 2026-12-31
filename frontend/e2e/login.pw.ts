@@ -1,5 +1,36 @@
 import { test, expect } from '@playwright/test'
 
+test('Eine belegte Kasse kann erst nach Abmeldung auf ein zweites Handy wechseln', async ({
+  page,
+  browser,
+}) => {
+  const second = await browser.newPage()
+  try {
+    for (const phone of [page, second]) {
+      await phone.goto('/')
+      await phone.getByRole('button', { name: 'Frauenkasse' }).click()
+      await phone.getByLabel('Sechsstellige PIN').fill('012345')
+      await phone.getByRole('button', { name: 'Anmelden', exact: true }).click()
+      if (phone === page)
+        await expect(page.getByText('Angemeldet als')).toBeVisible()
+    }
+    await expect(second.getByRole('alert')).toContainText('bereits angemeldet')
+    await page.getByRole('button', { name: 'Abmelden' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Frauenkasse' }),
+    ).toBeVisible()
+    await second.getByLabel('Sechsstellige PIN').fill('012345')
+    await second.getByRole('button', { name: 'Anmelden', exact: true }).click()
+    await expect(second.getByText('Angemeldet als')).toBeVisible()
+    await second.getByRole('button', { name: 'Abmelden' }).click()
+    await expect(
+      second.getByRole('button', { name: 'Frauenkasse' }),
+    ).toBeVisible()
+  } finally {
+    await second.close()
+  }
+})
+
 test('Administration verwendet Benutzername und Passwort statt einer PIN', async ({
   page,
 }) => {
@@ -46,6 +77,8 @@ test('Ein falscher Code wird gelöscht und die Sperre wird angezeigt', async ({
   await pin.fill('234567')
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
   await expect(page.getByText('Angemeldet als')).toBeVisible()
+  await page.getByRole('button', { name: 'Abmelden' }).click()
+  await expect(page.getByRole('button', { name: 'Männerkasse' })).toBeVisible()
 })
 
 test('PIN mit führender Null meldet die Frauenkasse bis zum Abmelden an', async ({

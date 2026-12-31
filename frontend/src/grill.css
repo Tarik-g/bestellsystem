@@ -1,0 +1,252 @@
+#root:has(.grill) {
+  display: block;
+  padding: 0;
+}
+.grill {
+  --pad: clamp(12px, 2vw, 28px);
+  width: 100%;
+  max-width: 1460px;
+  margin: auto;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.grill header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 12px var(--pad);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: white;
+  border-bottom: 1px solid var(--rule);
+}
+.grill header > svg {
+  width: 38px;
+  height: 38px;
+  color: var(--orange);
+}
+.grill small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.grill h1 {
+  font-size: 25px;
+  letter-spacing: -0.03em;
+}
+.grill .tickets-count {
+  padding-left: 18px;
+  border-left: 1px solid var(--rule);
+  font-size: 19px;
+  font-weight: 650;
+}
+.grill .connection {
+  margin: 0 0 0 auto;
+}
+.grill button:not(.primary) {
+  min-height: 48px;
+  min-width: 48px;
+  background: white;
+  color: var(--navy);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 0 12px;
+}
+.grill .board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(205px, 25%);
+  gap: 16px;
+  align-items: start;
+  padding: var(--pad);
+}
+.grill .board > section {
+  display: grid;
+  gap: 10px;
+}
+.grill article,
+.grill aside {
+  border-radius: 12px;
+  border: 1px solid var(--rule);
+  background: white;
+}
+.grill article {
+  display: grid;
+  grid-template-columns: minmax(110px, auto) minmax(0, 1fr) 165px;
+  align-items: center;
+  gap: 10px 20px;
+  padding: 16px 18px;
+}
+.grill .ticket {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 8px;
+  align-items: baseline;
+  color: var(--muted);
+  font-size: 14px;
+}
+.grill .ticket strong {
+  grid-column: span 2;
+  color: var(--navy);
+  font-size: clamp(32px, 3.8vw, 46px);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+.grill .ticket span {
+  font-weight: 700;
+  font-size: 16px;
+}
+.grill .waiting {
+  color: var(--orange);
+}
+.grill .late {
+  color: #a91e2a;
+}
+.grill .dishes {
+  font-size: clamp(20px, 2.2vw, 27px);
+  line-height: 1.5;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.grill .dishes div {
+  display: flex;
+  gap: 9px;
+}
+.grill .dishes b {
+  white-space: nowrap;
+  color: var(--navy);
+}
+.grill .primary {
+  margin: 0;
+  min-height: 56px;
+  padding: 12px;
+  font-size: 19px;
+}
+.grill aside {
+  position: sticky;
+  top: 100px;
+  padding: 18px;
+  max-height: calc(100dvh - 116px);
+  overflow: auto;
+}
+.grill aside h2 {
+  margin: 0 0 10px;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+.grill aside div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 20px;
+  font-weight: 600;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.grill aside b {
+  font-size: 30px;
+  color: var(--navy);
+}
+.grill p {
+  text-align: center;
+}
+.grill .grill-empty {
+  margin-top: 20vh;
+  font-size: 24px;
+}
+@media (max-width: 910px) {
+  .grill article {
+    grid-template-columns: auto minmax(0, 1fr) 134px;
+    gap: 8px 12px;
+    padding: 12px;
+  }
+  .grill .primary {
+    font-size: 17px;
+  }
+  .grill .board {
+    gap: 10px;
+  }
+  .grill aside {
+    padding: 14px;
+  }
+  .grill .ticket {
+    grid-template-columns: auto;
+  }
+  .grill .ticket strong {
+    grid-column: 1;
+  }
+}
+@media (max-width: 740px) {
+  .grill header {
+    gap: 8px;
+    min-height: 0;
+    flex-wrap: wrap;
+  }
+  .grill .tickets-count {
+    font-size: 15px;
+    padding-left: 9px;
+  }
+  .grill .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .grill aside {
+    position: static;
+    grid-row: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    align-items: center;
+    max-height: none;
+  }
+  .grill aside div {
+    border: 0;
+    padding: 0;
+    font-size: 17px;
+  }
+  .grill aside b {
+    font-size: 23px;
+  }
+  .grill aside h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+  .grill aside p {
+    margin: 0;
+  }
+}
+@media (max-width: 590px) {
+  .grill header > svg {
+    display: none;
+  }
+  .grill h1 {
+    font-size: 21px;
+  }
+  .grill .connection {
+    order: 5;
+    width: 100%;
+    font-size: 13px;
+  }
+  .grill header div {
+    margin-right: auto;
+  }
+  .grill article {
+    grid-template-columns: 90px minmax(0, 1fr);
+  }
+  .grill article > .primary {
+    grid-column: 1/-1;
+    grid-row: auto;
+    min-height: 48px;
+  }
+  .grill .dishes {
+    font-size: 18px;
+  }
+  .grill .ticket strong {
+    font-size: 26px;
+  }
+}

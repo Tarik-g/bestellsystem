@@ -53,8 +53,31 @@ class SessionApiTests {
 			.cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL)).build();
 
 	@AfterEach
-	void closeClient() {
-		client.close();
+	void closeClient() throws Exception {
+		try (client) {
+			post("/api/logout", "");
+		}
+	}
+
+	@ParameterizedTest
+	@CsvSource({"F,012345,M,234567", "M,234567,F,012345"})
+	void secondPhoneCanUseTheOtherRegisterButMustWaitForLogoutToTakeOver(
+			String role, String pin, String otherRole, String otherPin) throws Exception {
+		assertThat(login(role, pin).statusCode()).isEqualTo(204);
+		try (var second = HttpClient.newBuilder()
+				.cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL)).build()) {
+			String form = "role=" + role + "&pin=" + pin;
+			assertThat(post(second, "/api/pin/login", form).statusCode()).isEqualTo(409);
+			assertThat(second.send(request("/api/session").GET().build(), HttpResponse.BodyHandlers.discarding())
+					.statusCode()).isEqualTo(401);
+			assertThat(post(second, "/api/pin/login", "role=" + otherRole + "&pin=" + otherPin).statusCode())
+					.isEqualTo(204);
+			post(second, "/api/logout", "");
+			assertThat(get("/api/session").statusCode()).isEqualTo(200);
+			post("/api/logout", "");
+			assertThat(post(second, "/api/pin/login", form).statusCode()).isEqualTo(204);
+			post(second, "/api/logout", "");
+		}
 	}
 
 	@ParameterizedTest
@@ -126,7 +149,11 @@ class SessionApiTests {
 	}
 
 	private HttpResponse<String> post(String path, String form) throws Exception {
-		var csrf = json.readTree(get("/api/csrf").body());
+		return post(client, path, form);
+	}
+
+	private HttpResponse<String> post(HttpClient client, String path, String form) throws Exception {
+		var csrf = json.readTree(client.send(request("/api/csrf").GET().build(), HttpResponse.BodyHandlers.ofString()).body());
 		return client.send(request(path)
 				.header(csrf.get("headerName").asString(), csrf.get("token").asString())
 				.header("Content-Type", "application/x-www-form-urlencoded")

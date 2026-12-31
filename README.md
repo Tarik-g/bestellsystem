@@ -8,7 +8,7 @@ Digitales Bestellsystem für Vereinsfeste: Zwei Kassen erfassen Bestellungen, ei
 
 - **Geräte:** 2 Kassenhandys, 1 Grilltablet, Raspberry Pi (WLAN, Server, Datenbank)
 - **Zieltechnik:** React-Webapp, Spring Boot (REST + WebSockets), PostgreSQL
-- **Stand heute:** Das PostgreSQL-Profil stellt den Produktkatalog, die Sortimente und die geschützte Admin-API bereit. H2 bleibt das Standardprofil für den Starttest. React-Oberflächen, Bestelllogik und WebSockets folgen.
+- **Stand heute** – Die Kassen erfassen Verkäufe. Der Grillplatz zeigt die Bestellungen live an und schließt die Ausgabe mit einem Tipp auf **Fertig** ab. Das PostgreSQL-Profil stellt außerdem die Produktverwaltung und die Auswertung bereit. H2 bleibt das Standardprofil für den Starttest.
 
 ## Voraussetzungen
 
@@ -67,10 +67,10 @@ curl http://localhost:8081/actuator/health    # "status":"UP"
 - Die SQL-Sicht `event_menu` liefert je `event_id` und `product_id` den gültigen Preis in `price_cents`. Sie berücksichtigt nur aktive Produkte mit aktiver Zuordnung. Für den Verkauf ist das Menü der aktiven Veranstaltung zu verwenden.
 - `event.start_date` und `event.end_date` schließen beide Veranstaltungstage ein. Bei einem eintägigen Fest sind beide Daten gleich. V3 übernimmt bestehende Veranstaltungen als eintägige Feste. Höchstens eine Veranstaltung ist aktiv. Die Bestellnummern sind je Veranstaltung und Kasse eindeutig. F001 und M001 beginnen mit dem nächsten Fest wieder von vorn. Ein Tageswechsel während des Fests setzt die Nummern nicht zurück.
 - Beim Bestellen sind Name, Kategorie und gültiger Einzelpreis aus `event_menu` in `order_item` zu übernehmen. Spätere Änderungen am Katalog und am Veranstaltungspreis lassen diese Werte unverändert. Die Position muss zur selben Veranstaltung gehören wie die Bestellung und das angebotene Produkt.
-- PostgreSQL blockiert `DELETE` und `TRUNCATE` auf `orders` und `order_item`. Bei einem Storno setzt das Backend den Status auf `CANCELLED`. Bestellung, Positionen und Bestellnummer bleiben erhalten.
+- PostgreSQL blockiert `DELETE` und `TRUNCATE` auf `orders` und `order_item`. Bestellungen haben die Zustände `OPEN` und `COMPLETED`.
 - Die SQL-Sicht `open_grill_items` liefert ausschließlich Essenspositionen offener Bestellungen. Die Grillabfrage filtert nach `event_id` und sortiert nach `created_at` und `order_id`.
 
-Für die Bestelllogik in #5 und #6 gilt folgende Regel. Gäste holen bezahlte Getränke selbst ab. Bei reinen Getränkebestellungen setzt die Kasse mit der Zahlung den Status auf `COMPLETED`. Bei gemischten Bestellungen gilt die Getränkeausgabe mit der Zahlung als erledigt. Das Essen bleibt bis zur Übergabe offen. Die automatische Statusänderung und die Nummernvergabe sind Aufgaben des Backends.
+Die Kasse schickt eine Bestellung direkt bei der Bezahlung ab. Jede neue Bestellung gilt damit als bezahlt (`PAID`). Gäste holen Getränke selbst ab. Reine Getränkebestellungen sind sofort abgeschlossen (`COMPLETED`). Bestellungen mit Essen bleiben bis zur Ausgabe offen (`OPEN`). Am Grill erscheinen nur die Essenspositionen.
 
 ## Arbeitsplätze und Anmeldung
 
@@ -87,7 +87,76 @@ Für jeden Arbeitsplatz eine eigene sechsstellige PIN wählen. Führende Nullen 
 
 Die PIN-Anmeldung verwendet `POST /api/pin/login` mit den Formularfeldern `role` und `pin` sowie einem CSRF-Token. Die fünfte falsche Eingabe innerhalb einer Folge mit weniger als 60 Sekunden Abstand sperrt die Rolle für 60 Sekunden auf allen Geräten. Weitere Versuche liefern HTTP 429 und die verbleibenden Sekunden in `Retry-After`. Die Sperre gilt pro Serverprozess und endet auch bei dessen Neustart.
 
-`GET /api/session` liefert nach erfolgreicher Anmeldung die serverseitige Rolle und sonst HTTP 401. Die Sitzung läuft nach 12 Stunden Inaktivität ab. Beim Wechsel des Arbeitsplatzes mit `POST /api/logout` abmelden. Die Rollenanzeige bestätigt die Anmeldung. Die Arbeitsoberflächen folgen in #8, #9 und #10.
+`GET /api/session` liefert nach erfolgreicher Anmeldung die serverseitige Rolle und sonst HTTP 401. Die Sitzung läuft nach 12 Stunden Inaktivität ab. Beim Wechsel des Arbeitsplatzes mit `POST /api/logout` abmelden.
+
+Pro Kasse ist auf dem Server eine Sitzung gleichzeitig erlaubt. F und M können parallel arbeiten. Ein zweites Handy erhält bei korrekter PIN für eine belegte Kasse HTTP 409. Zum Gerätewechsel auf dem ersten Handy **Abmelden** wählen. Das Schließen des Browsers lässt die Kasse bis zum Sitzungsablauf belegt. Die Sperre gilt pro Serverprozess.
+
+## Bestellungen und Grillplatz
+
+### Verkauf am Handy
+
+1. Nach der Anmeldung zeigt der Buchstabe oben links die Kasse **F** oder **M**. Jedes Tippen auf eine Produktkachel erhöht die Menge um eins. Unter **Offen** sieht jede Kasse nur ihre eigenen offenen Bestellungen. Beim Wechsel zurück bleibt die Auswahl erhalten.
+2. Unter **Warenkorb prüfen** lassen sich die Mengen mit Plus und Minus korrigieren. Bei Menge null entfällt die Position. Für die Rückgeldberechnung den erhaltenen Betrag eingeben oder einen Geldschein auswählen. Wer selbst rechnet, lässt das Feld leer.
+3. Sobald das Geld vorliegt, **Bezahlt & absenden** antippen. Die Bestellung ist damit endgültig. Nur Bestellungen mit Essen erhalten eine Abholnummer. Nach F001 folgt auch dann F002, wenn dazwischen mehrere Gäste nur Getränke kaufen. Getränke holt der Gast selbst ab.
+4. Der Beleg bleibt bis **Nächster Gast** stehen. Fehlt die Bestätigung, im selben Tab **Erneut senden** wählen. Die Kasse behält den Anfrageschlüssel auch beim Neuladen des Tabs. Vor einem Geräte- oder Veranstaltungswechsel die Bestätigung abwarten.
+
+Beim Update auf V8 entfernt die Datenbank die bisher unsichtbaren Nummern abgeschlossener reiner Getränkeverkäufe. Bereits ausgegebene Essensnummern bleiben gültig. Bestehende Lücken vor der höchsten ausgegebenen Nummer bleiben daher erhalten.
+
+### Bestell-API
+
+Nach der PIN-Anmeldung als F oder M sendet die Kasse `POST /api/orders` mit JSON, dem aktuellen CSRF-Token aus `GET /api/csrf` und dem Header `Idempotency-Key`. Die Kasse erzeugt pro neuer Bestellung eine UUID. Die Produkt-IDs stammen aus `GET /api/products`.
+
+```json
+{
+  "items": [
+    { "productId": 1, "quantity": 2 },
+    { "productId": 2, "quantity": 1 }
+  ]
+}
+```
+
+- Die Kasse ergibt sich aus der Sitzung. Preise und Gesamtsumme berechnet der Server in Cent aus dem Sortiment des aktiven Fests. Das Backend ignoriert einen mitgesendeten `paymentStatus` und setzt ihn bei der Erstellung immer auf `PAID`.
+- Die Kassenoberfläche sendet die angezeigte Summe im optionalen Feld `expectedTotalCents` mit. Weicht die berechnete Summe bei einer neuen Bestellung ab, liefert die API HTTP 409. Die Kasse lädt das Sortiment neu und fordert eine erneute Prüfung an. Bei einer Wiederholung einer bereits gespeicherten Bestellung gilt der ursprüngliche Beleg.
+- HTTP 201 liefert den Beleg mit `id`, `orderNumber`, `status`, `paymentStatus`, `totalCents` und `items`. Bei reinen Getränkeverkäufen ist `orderNumber` gleich `null`. Jeder Verkauf hat eine eigene interne `id` und zählt zum Umsatz. Die Positionen einer abgeschickten Bestellung lassen sich weder bearbeiten noch löschen.
+- Bei einem Verbindungsabbruch dieselbe UUID und dieselben Positionen in derselben Reihenfolge erneut senden. Innerhalb derselben Veranstaltung und Kasse liefert das Backend den gespeicherten Beleg. Eine neue UUID erzeugt eine neue Bestellung.
+- Ungültige Mengen und fehlende Schlüssel führen zu HTTP 400. Bei geändertem Inhalt unter demselben Schlüssel, fehlender aktiver Veranstaltung oder nicht verfügbarem Produkt liefert die API HTTP 409.
+- Der Grillplatz ruft als `GRILL` mit `GET /api/grill/orders` die offenen Essensbestellungen beider Kassen für das aktive Fest ab. Die älteste Bestellung erscheint zuerst. Die Liste enthält weder Getränke noch Preise.
+
+### Übergabe und Auswertung
+
+1. Nach der Anmeldung am **Grillplatz** stehen die ältesten Bestellungen oben. F und M zeigen die Kasse an. Die Wartezeit seit Bestellung wird nach 10 Minuten orange und nach 15 Minuten rot. Ein kurzer Ton meldet neue Essensbestellungen. Über **Ton an** lässt er sich ausschalten. Blockiert der Browser die Wiedergabe, **Ton aktivieren** antippen.
+2. **Noch zuzubereiten** summiert die offenen Essensmengen beider Kassen. Das Essen dem Gast geben und **Fertig** antippen. Die Bestellung wechselt direkt von `OPEN` auf `COMPLETED` und verschwindet aus Liste und Mengen. Bei fehlender Bestätigung lädt die App den aktuellen Stand erneut.
+3. Bei F-Bestellungen sieht die Frauenkasse sofort die fertige Nummer, auch während eines weiteren Verkaufs. **Gesehen** entfernt nur den jeweiligen Hinweis. Ungelesene Hinweise des aktiven Fests erscheinen nach Neuladen oder Wiederverbindung erneut. Für die Männerkasse und bei reinen Getränkeverkäufen gibt es keine solche Meldung.
+
+Beim Update von V9 auf V10 bleiben noch nicht übergebene Bestellungen als offen sichtbar. Bereits erfasste Zeitpunkte bleiben für die Historie erhalten. Für einen späteren Bondruck steht das Ereignis `ORDER_COMPLETED` mit Kasse und Bestell-ID zur Verfügung. Aktuell druckt der Grillplatz keine Bons.
+
+Für die Übergabe die interne `id` aus der Grillübersicht verwenden. Die sichtbare Bestellnummer wie `F001` kann bei einem späteren Fest erneut vorkommen. Die POST-Anfrage benötigt die Sitzung und einen CSRF-Token. Der Body bleibt leer.
+
+| Endpunkt | Rolle | Wirkung |
+|---|---|---|
+| `POST /api/grill/orders/{id}/complete` | GRILL | Schließt die offene Bestellung ab und speichert den Übergabezeitpunkt. |
+| `GET /api/orders/finished` | F | Liefert noch ungelesene F-Nummern des aktiven Fests in Reihenfolge der Ausgabe. |
+| `POST /api/orders/finished/{id}/seen` | F | Bestätigt den Hinweis zur Bestellung. Bestellung und Umsatz bleiben erhalten. |
+| `GET /api/grill/quantities` | GRILL | Liefert nur noch zuzubereitende Mengen (`OPEN`) beider Kassen im aktiven Fest. |
+| `GET /api/admin/events/{eventId}/sales` | ADMIN | Liefert verkaufte Stückzahl (`quantity`) und Umsatz in Cent (`totalCents`) für das gewählte Fest sowie je Produkt (`products`). |
+
+Der Grillplatz kann nur offene Bestellungen des aktiven Fests abschließen. Bei Erfolg liefert die API HTTP 204. Bei doppelter Bestätigung erhält die zweite Anfrage HTTP 409. Eine falsche Rolle erhält HTTP 403. Bei unbekannten IDs und Bestellungen anderer Feste folgt HTTP 404. Die Fehlermeldung steht in `detail`.
+
+Die Auswertung zählt alle bezahlten Bestellungen der Veranstaltung zu den gespeicherten Verkaufspreisen.
+
+### Live-Ansicht und Wiederverbindung
+
+Nach der Anmeldung öffnet die App `/api/orders/live` als WebSocket über denselben Host wie die Oberfläche. Die Sitzung bestimmt den Arbeitsplatz. Beim Betrieb hinter einem Proxy müssen WebSocket-Upgrades für diesen Pfad und das Sitzungscookie weitergeleitet werden. Vite übernimmt das in der Entwicklung. Bei HTTPS verwendet die App `wss`.
+
+| Rolle | Abruf der offenen Bestellungen | Inhalt |
+|---|---|---|
+| F oder M | `GET /api/orders` | Nur die eigenen offenen Bestellungen des aktiven Fests mit allen Positionen |
+| GRILL | `GET /api/grill/orders` | Offenes Essen beider Kassen im aktiven Fest |
+
+1. Erst wenn das Gerät angemeldet und beim Server für Änderungen registriert ist, erhält es `READY`. Es lädt dann seine aktuelle Liste über HTTP.
+2. Bei einer neuen Essensbestellung und bei Übergabe erhalten der Grill und die zugehörige Kasse jeweils nach dem Speichern `ORDER_CREATED` oder `ORDER_COMPLETED` mit der `orderId`. Eine reine Getränkebestellung ist direkt abgeschlossen. Sie verändert die offenen Listen nicht.
+3. Die App lädt die Liste für jede neue Kombination aus Ereignistyp und Bestell-ID erneut. Doppelte Meldungen innerhalb derselben Verbindung sowie überholte HTTP-Antworten werden verworfen.
+4. Alle 15 Sekunden sendet die App `PING`. Bleibt `PONG` sieben Sekunden lang aus oder bricht die Verbindung ab, blendet sie die alte Liste aus. Sie prüft die Sitzung vor jedem neuen Verbindungsversuch. Die Wartezeit steigt von einer auf maximal 15 Sekunden. Nach dem nächsten `READY` lädt sie den aktuellen Stand einschließlich aller verpassten Änderungen. Bei abgelaufener Sitzung erscheint die Anmeldung.
 
 ## Produktverwaltung und Kassen-API
 
@@ -145,7 +214,7 @@ cd frontend && npm run format         # formatieren
 cd frontend && npm run format:check   # nur prüfen
 ```
 
-Die Playwright-Tests starten eigene Server auf 127.0.0.1 mit den Ports 15173 und 18081. Sie verwenden eine H2-Datenbank im Speicher und eigene Testzugänge. Unter Windows läuft der Test mit Edge. Auf anderen Systemen zuerst im Frontend `npx playwright install chromium` ausführen. Über `PW_CHANNEL` lässt sich der Browserkanal wählen.
+Die Playwright-Tests benötigen ebenfalls Docker. Sie starten eigene Server auf 127.0.0.1 mit den Ports 15173 und 18081 und ein separates PostgreSQL 16 mit Testfest und Testzugängen. Ein Test verbindet Kasse und Grill mit dem echten Backend. Die Tests für Verbindungsverlust, Duplikate und verzögerte Antworten simulieren diese Situationen gezielt im Browser. Unter Windows läuft der Test mit Edge. Auf anderen Systemen zuerst im Frontend `npx playwright install chromium` ausführen. Über `PW_CHANNEL` lässt sich der Browserkanal wählen.
 
 Die `.env` wird nicht eingecheckt, nur `.env.example`.
 

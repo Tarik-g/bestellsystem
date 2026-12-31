@@ -145,10 +145,10 @@ class DatabaseTests {
 	}
 
 	@Test
-	void orderStartsOpenAndUnpaid() {
+	void orderStartsOpenAndPaid() {
 		long order = order(event("Sommerfest"), "F", 1);
 		assertThat(db.queryForMap("SELECT status, payment_status FROM orders WHERE id = ?", order))
-				.containsEntry("status", "OPEN").containsEntry("payment_status", "UNPAID");
+				.containsEntry("status", "OPEN").containsEntry("payment_status", "PAID");
 	}
 
 	@Test
@@ -172,7 +172,7 @@ class DatabaseTests {
 
 	@Test
 	void unknownOrderStatusIsRejected() {
-		rejects(CHECK, "UPDATE orders SET status = 'READY' WHERE id = ?", order(event("Fest"), "M", 1));
+		rejects(CHECK, "UPDATE orders SET status = 'UNKNOWN' WHERE id = ?", order(event("Fest"), "M", 1));
 	}
 
 	@Test
@@ -241,15 +241,12 @@ class DatabaseTests {
 	}
 
 	@Test
-	void cancellationPreservesTheOrderAndItsItems() {
-		long order = waterOrder(2);
-
-		db.update("UPDATE orders SET status = 'CANCELLED', cancelled_at = CURRENT_TIMESTAMP WHERE id = ?", order);
-
-		assertThat(db.queryForObject("""
-				SELECT i.quantity FROM orders o JOIN order_item i ON i.order_id = o.id
-				WHERE o.id = ? AND o.status = 'CANCELLED' AND o.cancelled_at IS NOT NULL
-				""", Integer.class, order)).isEqualTo(2);
+	void orderTimestampsCoverCreationReadinessAndHandover() {
+		assertThat(db.queryForList("""
+				SELECT column_name FROM information_schema.columns
+				WHERE table_schema = current_schema() AND table_name = 'orders'
+				  AND data_type = 'timestamp with time zone'
+				""", String.class)).containsExactlyInAnyOrder("created_at", "ready_at", "completed_at");
 	}
 
 	@Test
@@ -257,7 +254,7 @@ class DatabaseTests {
 		long order = waterOrder(1);
 
 		db.update("""
-				UPDATE orders SET payment_status = 'PAID', status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP
+				UPDATE orders SET status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP
 				WHERE id = ?
 				""", order);
 
@@ -267,9 +264,8 @@ class DatabaseTests {
 				""", Boolean.class, order)).isTrue();
 	}
 
-	@ParameterizedTest
-	@ValueSource(strings = {"COMPLETED", "CANCELLED"})
-	void grillOnlySeesFoodFromOpenOrders(String finalStatus) {
+	@Test
+	void grillOnlySeesFoodFromOpenOrders() {
 		long festival = event("Fest");
 		long water = product("Wasser", "DRINK", 150);
 		long food = product("Köfte", "FOOD", 500);
@@ -283,12 +279,11 @@ class DatabaseTests {
 				INSERT INTO order_item (event_id, order_id, product_id, product_name, category, unit_price_cents, quantity)
 				VALUES (?, ?, ?, 'Köfte', 'FOOD', 500, 2)
 				""", festival, mixed, food);
-		db.update("UPDATE orders SET payment_status = 'PAID' WHERE id = ?", mixed);
 
 		String grill = "SELECT product_name FROM open_grill_items WHERE event_id = ?";
 		assertThat(db.queryForList(grill, String.class, festival)).containsExactly("Köfte");
 
-		db.update("UPDATE orders SET status = ? WHERE id = ?", finalStatus, mixed);
+		db.update("UPDATE orders SET status = 'COMPLETED' WHERE id = ?", mixed);
 		assertThat(db.queryForList(grill, String.class, festival)).isEmpty();
 	}
 
@@ -326,11 +321,57 @@ class DatabaseTests {
 	}
 
 	@Test
-	void cancellingDoesNotFreeAnOrderNumber() {
-		long festival = event("Fest");
-		long order = order(festival, "M", 1);
-		db.update("UPDATE orders SET status = 'CANCELLED', cancelled_at = CURRENT_TIMESTAMP WHERE id = ?", order);
-		rejects(UNIQUE, "INSERT INTO orders (event_id, register, order_number) VALUES (?, 'M', 1)", festival);
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	void upgradeKeepsOpenAndCompletedOrdersAndTheirNumbers() {
+		Flyway.configure().dataSource(db.getDataSource()).schemas("old_orders").target("6").load().migrate();
+		db.update("INSERT INTO old_orders.event (name, start_date, end_date) VALUES ('Fest', CURRENT_DATE, CURRENT_DATE)");
+		db.update("""
+				INSERT INTO old_orders.orders (event_id, register, order_number, status, completed_at)
+				SELECT id, 'M', 1, 'OPEN', NULL::timestamptz FROM old_orders.event
+				UNION ALL
+				SELECT id, 'M', 2, 'COMPLETED', CURRENT_TIMESTAMP FROM old_orders.event
+				""");
+
+		Flyway.configure().dataSource(db.getDataSource()).schemas("old_orders").load().migrate();
+
+		assertThat(db.queryForList("""
+				SELECT status FROM old_orders.orders WHERE register = 'M' ORDER BY order_number
+				""", String.class)).containsExactly("OPEN", "COMPLETED");
+		rejects(UNIQUE, "INSERT INTO old_orders.orders (event_id, register, order_number) SELECT id, 'M', 2 FROM old_orders.event");
+	}
+
+	@Test
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	void upgradeReleasesOnlyDrinkNumbersAndKeepsIssuedPickupNumbers() {
+		var config = Flyway.configure().dataSource(db.getDataSource()).schemas("old_receipts");
+		config.target("7").load().migrate();
+		db.update("INSERT INTO old_receipts.event (name, start_date, end_date) VALUES ('Fest', CURRENT_DATE, CURRENT_DATE)");
+		db.update("""
+				INSERT INTO old_receipts.product (name, category, price_cents)
+				VALUES ('Wasser', 'DRINK', 100), ('Köfte', 'FOOD', 600)
+				""");
+		db.update("""
+				INSERT INTO old_receipts.event_product (event_id, product_id)
+				SELECT e.id, p.id FROM old_receipts.event e CROSS JOIN old_receipts.product p
+				""");
+		db.update("""
+				INSERT INTO old_receipts.orders (event_id, register, order_number, status, completed_at)
+				SELECT e.id, 'F', n, 'COMPLETED', CURRENT_TIMESTAMP
+				FROM old_receipts.event e CROSS JOIN generate_series(1, 3) n
+				ORDER BY n
+				""");
+		db.update("""
+				INSERT INTO old_receipts.order_item
+				    (event_id, order_id, product_id, product_name, category, unit_price_cents, quantity)
+				SELECT o.event_id, o.id, p.id, p.name, p.category, p.price_cents, 1
+				FROM old_receipts.orders o CROSS JOIN old_receipts.product p
+				WHERE p.category = 'DRINK' OR o.order_number = 2
+				""");
+
+		Flyway.configure().dataSource(db.getDataSource()).schemas("old_receipts").load().migrate();
+
+		assertThat(db.queryForList("SELECT order_number FROM old_receipts.orders ORDER BY id", Integer.class))
+				.containsExactly(null, 2, null);
 	}
 
 	@Test
@@ -358,9 +399,9 @@ class DatabaseTests {
 	}
 
 	@Test
-	void cancelledOrdersWithItemsCannotBeDeleted() {
+	void completedOrdersWithItemsCannotBeDeleted() {
 		long order = waterOrder(1);
-		db.update("UPDATE orders SET status = 'CANCELLED', cancelled_at = CURRENT_TIMESTAMP WHERE id = ?", order);
+		db.update("UPDATE orders SET status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP WHERE id = ?", order);
 		rejects(HISTORY_PROTECTED, "DELETE FROM orders WHERE id = ?", order);
 	}
 

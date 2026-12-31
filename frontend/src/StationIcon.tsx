@@ -27,6 +27,11 @@ const drawings = {
     </>
   ),
   arrow: <path d="m9 6 6 6-6 6" />,
+  logout: <path d="M10 4H4v16h6 M9 12h12m-5-5 5 5-5 5" />,
+  speaker: (
+    <path d="M3 9h4l5-4v14l-5-4H3z M16 9a4 4 0 0 1 0 6 M19 6a8 8 0 0 1 0 12" />
+  ),
+  muted: <path d="M3 9h4l5-4v14l-5-4H3z M16 10l5 5m0-5-5 5" />,
   back: <path d="M20 12H4m7-7-7 7 7 7" />,
 }
 

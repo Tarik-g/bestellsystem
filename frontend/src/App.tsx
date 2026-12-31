@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { currentRole, post, roles, type Role } from './session'
 import StationIcon from './StationIcon'
+import Grill from './Grill'
+import Register from './Register'
 
 const stations = Object.keys(roles) as Role[]
 
@@ -51,6 +53,13 @@ export default function App() {
             role: selected,
             pin: String(data.get('pin')),
           })
+      if (result.status === 409) {
+        setError(
+          'Diese Kasse ist bereits angemeldet. Melde sie zuerst auf dem anderen Handy ab.',
+        )
+        form.reset()
+        return
+      }
       if (result.status === 401 || result.status === 429) {
         const delay = result.headers.get('Retry-After') ?? '60'
         setError(
@@ -91,6 +100,28 @@ export default function App() {
     } finally {
       setBusy(false)
     }
+  }
+
+  if (role === 'GRILL')
+    return (
+      <Grill
+        onSessionChange={setRole}
+        logout={logout}
+        busy={busy}
+        error={error}
+      />
+    )
+  if (role === 'F' || role === 'M') {
+    return (
+      <Register
+        key={role}
+        role={role}
+        onSessionChange={setRole}
+        logout={logout}
+        busy={busy}
+        error={error}
+      />
+    )
   }
 
   return (

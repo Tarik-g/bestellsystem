@@ -33,6 +33,24 @@ class AdminEventController {
 			@CentAmount BigDecimal priceOverrideCents) {}
 	record Offer(long productId, boolean active, Integer priceOverrideCents) {}
 
+	record ProductSales(long productId, String name, long quantity, BigDecimal totalCents) {}
+	record EventSales(long quantity, BigDecimal totalCents, List<ProductSales> products) {}
+
+	@GetMapping("/{eventId}/sales")
+	EventSales sales(@PathVariable("eventId") long eventId) {
+		var products = db.sql("""
+				SELECT i.product_id, i.product_name AS name, SUM(i.quantity) AS quantity,
+				       SUM(CAST(i.unit_price_cents AS bigint) * i.quantity) AS total_cents
+				FROM orders o JOIN order_item i ON i.order_id = o.id
+				WHERE o.event_id = ? AND o.payment_status = 'PAID'
+				GROUP BY i.product_id, i.product_name
+				ORDER BY i.product_name, i.product_id
+				""").param(eventId).query(ProductSales.class).list();
+		long quantity = products.stream().mapToLong(ProductSales::quantity).sum();
+		BigDecimal total = products.stream().map(ProductSales::totalCents).reduce(BigDecimal.ZERO, BigDecimal::add);
+		return new EventSales(quantity, total, products);
+	}
+
 	@GetMapping("/{eventId}/products")
 	List<Offer> offers(@PathVariable("eventId") long eventId) {
 		return db.sql("""
