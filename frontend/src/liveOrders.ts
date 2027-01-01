@@ -31,6 +31,7 @@ export function watchOrders(
   update: (state: QueueState) => void,
   onSessionChange: (role: Role | null) => void,
   onNewOrder?: () => void,
+  onMenuChanged?: () => void,
 ) {
   const url = new URL('/api/orders/live', window.location.href)
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -110,11 +111,16 @@ export function watchOrders(
         if (type === 'READY') {
           if (ready) return
           ready = true
+          // Reload after subscribing to include changes missed while disconnected.
+          onMenuChanged?.()
           clearTimeout(timeout)
           heartbeat = window.setInterval(() => {
             socket.send('PING')
             timeout = window.setTimeout(disconnect, 7000)
           }, 15000)
+        } else if (type === 'MENU_CHANGED') {
+          if (ready) onMenuChanged?.()
+          return
         } else if (type === 'PONG') {
           clearTimeout(timeout)
           return
@@ -153,8 +159,16 @@ export function useQueue({
     status: 'connecting',
   })
   const [attempt, setAttempt] = useState(0)
+  const [menuVersion, setMenuVersion] = useState(0)
   useEffect(
-    () => watchOrders(role, setQueue, onSessionChange, onNewOrder),
+    () =>
+      watchOrders(
+        role,
+        setQueue,
+        onSessionChange,
+        onNewOrder,
+        role === 'GRILL' ? undefined : () => setMenuVersion((n) => n + 1),
+      ),
     [role, onSessionChange, onNewOrder, attempt],
   )
 
@@ -162,5 +176,5 @@ export function useQueue({
     setQueue({ status: 'connecting' })
     setAttempt((n) => n + 1)
   }
-  return { ...queue, reconnect }
+  return { ...queue, reconnect, menuVersion }
 }

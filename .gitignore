@@ -61,4 +61,6 @@ replay_pid*
 
 
 .env
+.env.fest
+festkasse-arm64.tar
 data/

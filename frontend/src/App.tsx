@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { currentRole, post, roles, type Role } from './session'
 import StationIcon from './StationIcon'
 import Grill from './Grill'
+import Admin from './Admin'
 import Register from './Register'
 
 const stations = Object.keys(roles) as Role[]
@@ -102,6 +103,8 @@ export default function App() {
     }
   }
 
+  if (role === 'ADMIN')
+    return <Admin busy={busy} logout={logout} error={error} />
   if (role === 'GRILL')
     return (
       <Grill
@@ -129,23 +132,7 @@ export default function App() {
       <div className="brand">
         <StationIcon name="market" /> Festkasse
       </div>
-      {role ? (
-        <section className="panel">
-          <span className={'icon ' + role}>
-            <StationIcon name={role} />
-          </span>
-          <p>Angemeldet als</p>
-          <h1>{roles[role]}</h1>
-          <button
-            type="button"
-            className="primary"
-            disabled={busy}
-            onClick={logout}
-          >
-            Abmelden
-          </button>
-        </section>
-      ) : selected ? (
+      {selected ? (
         <section className="panel">
           <button
             className="back"

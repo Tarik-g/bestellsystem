@@ -1,0 +1,45 @@
+name: festkasse
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:?DB_NAME fehlt}
+      POSTGRES_USER: ${DB_USER:?DB_USER fehlt}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD fehlt}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 15s
+
+  app:
+    image: ${APP_IMAGE:-bestellsystem:local}
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+      PIN_F_HASH: ${PIN_F_HASH:-}
+      PIN_M_HASH: ${PIN_M_HASH:-}
+      PIN_GRILL_HASH: ${PIN_GRILL_HASH:-}
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8081}:8081"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/actuator/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 90s
+
+volumes:
+  pgdata:

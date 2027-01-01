@@ -1,0 +1,250 @@
+#root:has(.admin) {
+  display: block;
+  padding: 0;
+}
+.admin {
+  --pad: max(4vw, (100vw - 1024px)/2);
+  width: 100%;
+  max-width: none;
+  padding: 0 var(--pad) 36px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.admin header,
+.admin nav,
+.admin .admin-bar,
+.admin .actions,
+.admin .check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.admin header {
+  background: var(--navy);
+  color: white;
+  margin-inline: calc(-1 * var(--pad));
+  padding: 14px var(--pad);
+}
+.admin header svg {
+  width: 34px;
+  height: 34px;
+}
+.admin h1 {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+.admin small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.55;
+}
+.admin header small {
+  font-size: 13px;
+  color: #dbe5ed;
+}
+.admin h2 {
+  margin: 0 0 3px;
+  font-size: clamp(23px, 3vw, 30px);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.admin button {
+  background: white;
+  color: var(--navy);
+  min-height: 46px;
+  padding: 8px 15px;
+  border: 1px solid #afbfcd;
+  border-radius: 8px;
+}
+.admin button:hover {
+  background: #edf2f7;
+}
+.admin header button {
+  margin-left: auto;
+  background: transparent;
+  color: white;
+  border-color: #96aabc;
+}
+.admin header button:hover {
+  background: #284967;
+}
+.admin button.save {
+  background: var(--navy);
+  color: white;
+  border-color: var(--navy);
+}
+.admin button.save:hover {
+  background: #10283f;
+}
+.admin nav {
+  gap: 24px;
+  border-bottom: 1px solid var(--rule);
+  margin: 14px 0 24px;
+}
+.admin nav button {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  padding: 12px 0;
+  color: var(--muted);
+  background: none;
+}
+.admin nav button[aria-pressed='true'] {
+  color: var(--navy);
+  border-bottom-color: var(--orange);
+}
+.admin nav button:disabled {
+  cursor: default;
+}
+.admin .admin-bar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.admin p {
+  font-size: 16px;
+  margin: 12px 0;
+}
+.admin table,
+.admin form {
+  width: 100%;
+  background: white;
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+}
+.admin table {
+  border-spacing: 0;
+  table-layout: fixed;
+  overflow: hidden;
+}
+.admin th,
+.admin td {
+  padding: 10px 18px;
+  border-top: 1px solid var(--rule);
+}
+.admin thead th {
+  background: #e8eef4;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 650;
+  border: 0;
+  padding-block: 13px;
+}
+.admin th:first-child {
+  width: 34%;
+}
+.admin tr > :last-child {
+  width: 158px;
+  text-align: right;
+}
+.admin tbody th {
+  font-weight: 650;
+  font-size: 17px;
+}
+.admin .DRINK,
+.admin .special {
+  color: var(--orange);
+}
+.admin form {
+  padding: clamp(16px, 3vw, 32px);
+  margin: 0;
+}
+.admin fieldset {
+  margin: 0;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+.admin .fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 16px;
+  margin: 22px 0 12px;
+}
+.admin input,
+.admin select {
+  width: 100%;
+  margin-top: 7px;
+  min-height: 48px;
+  padding: 10px 12px;
+  background: white;
+  border: 1px solid #9cabba;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+  font-size: 16px;
+  color: inherit;
+}
+.admin .check {
+  min-height: 46px;
+  cursor: pointer;
+  margin: 0;
+}
+.admin input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--navy);
+}
+.admin .actions {
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+@media (max-width: 680px) {
+  .admin nav {
+    gap: 14px;
+    font-size: 14px;
+  }
+  .admin header svg {
+    display: none;
+  }
+  .admin h1 {
+    font-size: 18px;
+  }
+  .admin button {
+    font-size: 14px;
+    padding: 8px 10px;
+  }
+  .admin thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .admin tbody,
+  .admin table {
+    display: block;
+  }
+  .admin tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 5px 10px;
+    padding: 12px;
+  }
+  .admin tr + tr {
+    border-top: 1px solid var(--rule);
+  }
+  .admin tbody tr > * {
+    grid-column: 1;
+    border: 0;
+    padding: 0;
+  }
+  .admin th:first-child,
+  .admin tr > :last-child {
+    width: auto;
+  }
+  .admin tr > :last-child {
+    grid-area: 1/2/4/3;
+  }
+  .admin td[data-label]::before {
+    content: attr(data-label) ' ';
+    font-size: 14px;
+    color: var(--muted);
+  }
+}

@@ -9,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.net.http.WebSocketHandshakeException;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -144,13 +145,88 @@ class OrderApiTests {
 	}
 
 	private CompletableFuture<JsonNode> sendAsync(String csrf, UUID key) {
-		var request = request("/api/orders").header("X-CSRF-TOKEN", csrf)
+		return sendOrder(phone, csrf, key, mixedCart());
+	}
+
+	private CompletableFuture<JsonNode> sendOrder(HttpClient client, String csrf, UUID key, String body) {
+		var request = request("/api/orders").timeout(Duration.ofSeconds(15)).header("X-CSRF-TOKEN", csrf)
 				.header("Idempotency-Key", key.toString()).header("Content-Type", "application/json")
-				.POST(HttpRequest.BodyPublishers.ofString(mixedCart())).build();
-		return phone.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenApply(response -> {
+				.POST(HttpRequest.BodyPublishers.ofString(body)).build();
+		return client.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenApply(response -> {
 			assertThat(response.statusCode()).isEqualTo(201);
 			return json.readTree(response.body());
 		});
+	}
+
+	@Test
+	void fiftySalesAcrossBothRegistersSurviveConcurrentRetries() throws Exception {
+		login("F", "012345");
+		try (var other = station("M", "234567");
+				AutoCloseable logoutOther = () -> other.send(post(other, "/api/logout", "").build(),
+						HttpResponse.BodyHandlers.discarding())) {
+			var fToken = json.readTree(send(request("/api/csrf")).body()).get("token").asString();
+			var mToken = json.readTree(other.send(request("/api/csrf").build(), HttpResponse.BodyHandlers.ofString())
+					.body()).get("token").asString();
+			var drinks = "{\"items\":[{\"productId\":%d,\"quantity\":1}]}".formatted(drink);
+			var ids = new HashSet<Long>();
+			int sequence = 0;
+			// Optional one-hour run: one pair per 144 seconds, including the final observation interval.
+			long interval = Boolean.getBoolean("acceptance.hour") ? Duration.ofHours(1).toNanos() / 25 : 0;
+			long start = System.nanoTime();
+			for (int pair = 0; pair < 25; pair++) {
+				boolean drinksOnly = pair % 5 == 0;
+				String cart = drinksOnly ? drinks : mixedCart();
+				var fKey = UUID.randomUUID();
+				var mKey = UUID.randomUUID();
+				var f = sendOrder(phone, fToken, fKey, cart);
+				var m = sendOrder(other, mToken, mKey, cart);
+				if (pair % 5 == 1) {
+					var fRetry = sendOrder(phone, fToken, fKey, cart);
+					var mRetry = sendOrder(other, mToken, mKey, cart);
+					assertThat(fRetry.join()).isEqualTo(f.join());
+					assertThat(mRetry.join()).isEqualTo(m.join());
+				}
+				if (!drinksOnly) sequence++;
+				checkSale(f.join(), "F", sequence, drinksOnly);
+				checkSale(m.join(), "M", sequence, drinksOnly);
+				ids.add(f.join().get("id").asLong());
+				ids.add(m.join().get("id").asLong());
+				if (interval > 0 && pair < 24) {
+					TimeUnit.NANOSECONDS.sleep(interval * (pair + 1) - (System.nanoTime() - start));
+				}
+			}
+			long elapsed = Duration.ofNanos(System.nanoTime() - start).toMillis();
+			System.out.printf("50 sales, 10 retries, two registers: %d ms%n", elapsed);
+			assertThat(elapsed).isLessThanOrEqualTo(Duration.ofHours(1).toMillis());
+			assertThat(ids).hasSize(50);
+			if (interval > 0) {
+				TimeUnit.NANOSECONDS.sleep(Duration.ofHours(1).toNanos() - (System.nanoTime() - start));
+			}
+		}
+		logout();
+		login("GRILL", "345678");
+		var queue = json.readTree(send(request("/api/grill/orders")).body());
+		assertThat(queue.size()).isEqualTo(40);
+		var quantities = json.readTree(send(request("/api/grill/quantities")).body());
+		assertThat(quantities.size()).isEqualTo(1);
+		assertThat(quantities.get(0).get("name").asString()).isEqualTo("Köfte");
+		assertThat(quantities.get(0).get("quantity").asLong()).isEqualTo(80);
+		logout();
+		loginAdmin();
+		var sales = json.readTree(send(request("/api/admin/events/" + event + "/sales")).body());
+		assertThat(sales.get("quantity").asLong()).isEqualTo(130);
+		assertThat(sales.get("totalCents").asLong()).isEqualTo(55500);
+	}
+
+	private void checkSale(JsonNode receipt, String register, int sequence, boolean drinksOnly) {
+		assertThat(receipt.get("paymentStatus").asString()).isEqualTo("PAID");
+		assertThat(receipt.get("status").asString()).isEqualTo(drinksOnly ? "COMPLETED" : "OPEN");
+		assertThat(receipt.get("totalCents").asLong()).isEqualTo(drinksOnly ? 150 : 1350);
+		if (drinksOnly) {
+			assertThat(receipt.get("orderNumber").isNull()).isTrue();
+		} else {
+			assertThat(receipt.get("orderNumber").asString()).isEqualTo(register + "%03d".formatted(sequence));
+		}
 	}
 
 	@Test

@@ -1,0 +1,16 @@
+**
+!backend/mvnw
+!backend/.mvn/wrapper/maven-wrapper.properties
+!backend/pom.xml
+!backend/src/main/**
+!frontend/package*.json
+!frontend/index.html
+!frontend/tsconfig*.json
+!frontend/vite.config.ts
+!frontend/playwright.config.ts
+!frontend/e2e/*.ts
+!frontend/src/**
+!frontend/public/**
+**/.env*
+**/*.key
+**/*.pem

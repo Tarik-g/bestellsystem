@@ -68,6 +68,17 @@ class OrderFeed extends TextWebSocketHandler implements WebSocketConfigurer {
 		}
 	}
 
+	@TransactionalEventListener
+	void onMenuChanged(MenuChanged change) {
+		var message = new TextMessage("{\"type\":\"MENU_CHANGED\"}");
+		for (var client : clients.values()) {
+			String role = client.getPrincipal().getName();
+			if (role.equals("F") || role.equals("M")) {
+				send(client, message);
+			}
+		}
+	}
+
 	private void send(WebSocketSession client, TextMessage message) {
 		try {
 			client.sendMessage(message);

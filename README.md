@@ -10,6 +10,12 @@ Digitales Bestellsystem für Vereinsfeste: Zwei Kassen erfassen Bestellungen, ei
 - **Zieltechnik:** React-Webapp, Spring Boot (REST + WebSockets), PostgreSQL
 - **Stand heute** – Die Kassen erfassen Verkäufe. Der Grillplatz zeigt die Bestellungen live an und schließt die Ausgabe mit einem Tipp auf **Fertig** ab. Das PostgreSQL-Profil stellt außerdem die Produktverwaltung und die Auswertung bereit. H2 bleibt das Standardprofil für den Starttest.
 
+## Betrieb mit Docker
+
+Mit [Docker Compose für das Fest](infra/docker.md) laufen React und Spring Boot in einem App-Container und PostgreSQL in einem zweiten. Für HTTPS und WebSockets im lokalen Netz lässt sich Caddy ergänzen. Die Anleitung enthält auch den Offline-Export für den 64-Bit-Raspberry-Pi und den isolierten Test `npm --prefix frontend run test:docker`.
+
+Der folgende Entwicklungsstart mit separatem Vite-Server verwendet weiterhin `docker-compose.yml` und eine eigene Datenbank.
+
 ## Voraussetzungen
 
 - Java 21 ([Temurin](https://adoptium.net/de/temurin/releases?version=21&os=any&arch=any))
@@ -158,7 +164,16 @@ Nach der Anmeldung öffnet die App `/api/orders/live` als WebSocket über densel
 3. Die App lädt die Liste für jede neue Kombination aus Ereignistyp und Bestell-ID erneut. Doppelte Meldungen innerhalb derselben Verbindung sowie überholte HTTP-Antworten werden verworfen.
 4. Alle 15 Sekunden sendet die App `PING`. Bleibt `PONG` sieben Sekunden lang aus oder bricht die Verbindung ab, blendet sie die alte Liste aus. Sie prüft die Sitzung vor jedem neuen Verbindungsversuch. Die Wartezeit steigt von einer auf maximal 15 Sekunden. Nach dem nächsten `READY` lädt sie den aktuellen Stand einschließlich aller verpassten Änderungen. Bei abgelaufener Sitzung erscheint die Anmeldung.
 
+Bei Änderungen an bestehenden Produkten oder an der Zuordnung zu einem Fest erhalten beide Kassen nach dem Speichern `MENU_CHANGED`. Der Grill erhält diese Nachricht nicht. Bei `READY` und `MENU_CHANGED` lesen die Kassen die aktuellen Produkte über `GET /api/products`. Ändert sich ein Artikel im Warenkorb, fordert die Kasse vor dem Bezahlen eine erneute Prüfung an. Nicht mehr angebotene Produkte entfallen. Bereits bezahlte Bestellungen behalten ihre Namen und Preise.
+
 ## Produktverwaltung und Kassen-API
+
+Nach der Anmeldung unter **Administration** stehen zwei Bereiche zur Verfügung.
+
+- **Produktkatalog** enthält auch deaktivierte Produkte. Name, Kategorie und Standardpreis gelten für alle Feste. Neue Produkte müssen für das jeweilige Fest ausgewählt werden. Globales Deaktivieren erfordert eine Bestätigung. Beim Reaktivieren gelten bisherige Zuordnungen wieder.
+- **Sortiment fürs Fest** zeigt Name und Zeitraum der aktiven Veranstaltung. Über **Ändern** ein Produkt für dieses Fest anbieten oder herausnehmen. Ein abweichender Preis gilt nur für dieses Fest. Das Feld leeren und speichern, um wieder den Standardpreis zu verwenden. Ohne aktive Veranstaltung lässt sich weiterhin der Katalog bearbeiten.
+
+Preise in Euro mit höchstens zwei Nachkommastellen eingeben. Sowohl `1,50` als auch `1.50` entsprechen 150 Cent.
 
 Für den Produktkatalog das Profil `postgres` verwenden. Der Benutzer `admin` wird nur mit konfiguriertem BCrypt-Hash eingerichtet. Ohne Hash bleibt die Verwaltung gesperrt. Die Kasse kann das Sortiment trotzdem lesen.
 
@@ -203,6 +218,8 @@ Bei ungültigen Feldwerten liefert die API HTTP 400 mit Feldmeldungen unter `err
 
 ## Tests und Formatierung
 
+Der [Abnahmeplan für das Vereinsfest](infra/abnahme.md) beschreibt den gemeinsamen Test beider Kassen mit dem Grill, den WLAN-Ausfall und den Neustart des Raspberry Pi. Die Zielhardware wird getrennt vom lokalen Testlauf bewertet.
+
 Für `./mvnw test` muss Docker laufen. Testcontainers startet ein eigenes PostgreSQL 16 für die Datenbanktests. Der Compose-Dienst kann dabei ausgeschaltet bleiben. Der H2-Starttest nutzt eine separate In-Memory-Datenbank.
 
 ```bash
@@ -224,6 +241,9 @@ Die `.env` wird nicht eingecheckt, nur `.env.example`.
 backend/                             Spring Boot (pom.xml, src/main, src/test)
 frontend/                            React + TypeScript (Vite)
 docker-compose.yml                   PostgreSQL für die lokale Entwicklung
+Dockerfile                            React-Build und Spring Boot im selben Image
+compose.app.yaml                      App und PostgreSQL für den Betrieb
+compose.https.yaml, Caddyfile          Optionaler HTTPS-Zugang im Festnetz
 .env.example                         Vorlage für Zugangsdaten (.env nicht einchecken)
 data/                                H2-Datenbankdatei (lokal, nicht im Git)
 infra/                               Infrastruktur-Dokumente

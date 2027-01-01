@@ -8,8 +8,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,8 +27,11 @@ import org.springframework.web.server.ResponseStatusException;
 class AdminProductController {
 	private final JdbcClient db;
 
-	AdminProductController(JdbcClient db) {
+	private final ApplicationEventPublisher events;
+
+	AdminProductController(JdbcClient db, ApplicationEventPublisher events) {
 		this.db = db;
+		this.events = events;
 	}
 
 	record ProductInput(
@@ -43,13 +48,16 @@ class AdminProductController {
 				.query(Product.class).list();
 	}
 
+	@Transactional
 	@PutMapping("/{id}")
 	Product update(@PathVariable("id") long id, @Valid @RequestBody ProductInput input) {
-		return db.sql("""
+		var product = db.sql("""
 				UPDATE product SET name = ?, category = ?, price_cents = ?, active = ?
 				WHERE id = ? RETURNING id, name, category, price_cents, active
 				""").params(input.name().strip(), input.category(), input.priceCents().intValueExact(), input.active(), id)
 				.query(Product.class).optional().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		events.publishEvent(new MenuChanged());
+		return product;
 	}
 
 	@PostMapping

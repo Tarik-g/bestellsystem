@@ -1,5 +1,5 @@
 import GuardedButton from './GuardedButton'
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { changeDue, totalCents } from './cart'
 import { useCheckout, type Receipt } from './checkout'
 import { post, roles, type Role } from './session'
@@ -71,6 +71,33 @@ export default function Register(props: Props) {
     }))
   }
 
+  const applyMenu = useEffectEvent((menu: Product[]) => {
+    const current = new Map(menu.map((p) => [p.id, p]))
+    const affected = products?.some((p) => {
+      if (!quantities[p.id]) return false
+      const next = current.get(p.id)
+      return (
+        !next ||
+        next.priceCents !== p.priceCents ||
+        next.name !== p.name ||
+        next.category !== p.category
+      )
+    })
+    if (affected && !pending && !receipt) {
+      setReview(false)
+      setNotice(
+        'Das Sortiment hat sich geändert. Bitte den Warenkorb erneut prüfen.',
+      )
+    }
+    setQuantities((items) =>
+      Object.fromEntries(
+        Object.entries(items).filter(([id]) => current.has(Number(id))),
+      ),
+    )
+    setProducts(menu)
+    setFailed(false)
+  })
+
   useEffect(() => {
     const controller = new AbortController()
     fetch('/api/products', {
@@ -82,15 +109,24 @@ export default function Register(props: Props) {
         return response.json()
       })
       .then((menu) => {
-        if (!controller.signal.aborted) setProducts(menu)
+        if (!controller.signal.aborted) applyMenu(menu)
       })
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true)
       })
     return () => controller.abort()
-  }, [attempt])
+  }, [attempt, queue.menuVersion])
+  function retryMenu() {
+    if (Object.values(quantities).some((quantity) => quantity > 0)) {
+      setReview(false)
+      setNotice('Sortiment neu geladen. Bitte den Warenkorb erneut prüfen.')
+    }
+    reload()
+  }
+
   function nextGuest() {
     clear()
+    setNotice('')
     setCash('')
     setQuantities({})
     setReview(false)
@@ -161,7 +197,7 @@ export default function Register(props: Props) {
               ? 'Sortiment konnte nicht geladen werden.'
               : 'Keine Produkte verfügbar.'}
           </p>
-          <button className="primary" onClick={reload}>
+          <button className="primary" onClick={retryMenu}>
             Erneut laden
           </button>
         </section>

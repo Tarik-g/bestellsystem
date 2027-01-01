@@ -75,6 +75,83 @@ test('Ein Tipp auf Fertig meldet die Nummer live an die Frauenkasse und überste
   }
 })
 
+test('F und M verkaufen gleichzeitig, der Grill schließt beide Aufträge einzeln ab', async ({
+  page: f,
+  browser,
+}) => {
+  const m = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  const grill = await browser.newPage({
+    viewport: { width: 1024, height: 768 },
+  })
+  const phones = [f, m]
+  const pay = (phone: Page) =>
+    phone.getByRole('button', { name: 'Bezahlt & absenden' })
+  const ticket = (number: string) =>
+    grill.getByRole('article', { name: number, exact: true })
+  try {
+    await Promise.all([
+      login(f, 'Frauenkasse', '012345'),
+      login(m, 'Männerkasse', '234567'),
+      login(grill, 'Grillplatz', '345678'),
+    ])
+    await Promise.all(
+      phones.map(async (phone) => {
+        await phone.getByRole('button', { name: /Köfte hinzufügen/ }).click()
+        await phone
+          .getByRole('button', {
+            name: phone === f ? /Ayran hinzufügen/ : /Köfte hinzufügen/,
+          })
+          .click()
+        await phone.getByRole('button', { name: 'Warenkorb prüfen' }).click()
+        await expect(phone.getByLabel('Gesamtsumme')).toHaveText(
+          phone === f ? '7,50 €' : '12,00 €',
+        )
+        await expect(pay(phone)).toBeEnabled()
+      }),
+    )
+    await Promise.all(phones.map((phone) => pay(phone).click()))
+    const fNumber = await f.getByText(/^F\d+$/).innerText()
+    const mNumber = await m.getByText(/^M\d+$/).innerText()
+    await expect(grill.getByRole('article')).toHaveCount(2)
+    await expect(ticket(fNumber)).toContainText('1 × Köfte')
+    await expect(ticket(mNumber)).toContainText('2 × Köfte')
+    await expect(grill.getByText(/Ayran/)).toHaveCount(0)
+    const totals = grill.getByRole('complementary', {
+      name: 'Noch zuzubereiten',
+    })
+    await expect(totals.getByText('3', { exact: true })).toBeVisible()
+    await Promise.all(
+      phones.map(async (phone) => {
+        await phone.getByRole('button', { name: 'Nächster Gast' }).click()
+        await phone.getByRole('button', { name: /^Offen/ }).click()
+        const list = phone.getByRole('region', { name: 'Offene Bestellungen' })
+        await expect(list).toContainText(phone === f ? fNumber : mNumber)
+        await expect(list).not.toContainText(phone === f ? mNumber : fNumber)
+      }),
+    )
+    await ticket(fNumber).getByRole('button', { name: 'Fertig' }).click()
+    await expect(f.getByText(fNumber + ' ist fertig')).toBeVisible()
+    await expect(f.getByText('Keine offenen Bestellungen')).toBeVisible()
+    await expect(totals.getByText('2', { exact: true })).toBeVisible()
+    await f.getByRole('button', { name: fNumber + ' gesehen' }).click()
+    await expect(f.getByText(fNumber + ' ist fertig')).toHaveCount(0)
+    await ticket(mNumber).getByRole('button', { name: 'Fertig' }).click()
+    for (const device of [grill, m])
+      await expect(device.getByText('Keine offenen Bestellungen')).toBeVisible()
+    for (const phone of phones)
+      await expect(
+        phone.getByRole('region', { name: 'Fertig am Grill' }),
+      ).toHaveCount(0)
+  } finally {
+    await Promise.all(
+      phones.map(async (phone) =>
+        phone.request.post('/api/logout', { headers: await csrf(phone) }),
+      ),
+    )
+    await Promise.all([m.close(), grill.close()])
+  }
+})
+
 test('Ein stiller Verbindungsverlust wird auch ohne Schließen des Sockets erkannt', async ({
   page,
 }) => {
@@ -356,5 +433,53 @@ test('Frauenkasse zeigt fertige Nummern beim nächsten Verkauf, bis sie einzeln 
       headers: await csrf(page),
     })
     expect(result.status()).toBe(204)
+  }
+})
+
+test('Frauenkasse holt eine verpasste Übergabe nach dem Wiederverbinden genau einmal nach', async ({
+  page,
+  browser,
+}) => {
+  const grill = await browser.newPage({
+    viewport: { width: 1024, height: 768 },
+  })
+  let disconnect: () => Promise<void>
+  await page.routeWebSocket('**/api/orders/live', (socket) => {
+    socket.connectToServer()
+    disconnect = () => socket.close({ code: 1011 })
+  })
+  try {
+    await login(grill, 'Grillplatz', '345678')
+    await login(page, 'Frauenkasse', '012345')
+    await page.getByRole('button', { name: /Köfte hinzufügen/ }).click()
+    await page.getByRole('button', { name: 'Warenkorb prüfen' }).click()
+    await page.getByRole('button', { name: 'Bezahlt & absenden' }).click()
+    const number = await page.getByText(/^F\d+$/).innerText()
+    await page.getByRole('button', { name: 'Nächster Gast' }).click()
+    await page.getByRole('button', { name: /^Offen/ }).click()
+    await expect(page.getByText(number, { exact: true })).toBeVisible()
+
+    // Keep retries offline until the real server has recorded the handover.
+    await page.route('**/api/session', (route) => route.abort())
+    await disconnect!()
+    await expect(page.getByText('Verbindung unterbrochen')).toBeVisible()
+    await grill
+      .getByRole('article', { name: number })
+      .getByRole('button', { name: 'Fertig' })
+      .click()
+    await expect(grill.getByText('Keine offenen Bestellungen')).toBeVisible()
+    await expect(page.getByText(number + ' ist fertig')).toHaveCount(0)
+
+    await page.unroute('**/api/session')
+    await expect(page.getByText('Live verbunden')).toBeVisible({
+      timeout: 10000,
+    })
+    await expect(page.getByText('Keine offenen Bestellungen')).toBeVisible()
+    await expect(page.getByText(number + ' ist fertig')).toHaveCount(1)
+    await page.getByRole('button', { name: number + ' gesehen' }).click()
+    await expect(page.getByText(number + ' ist fertig')).toHaveCount(0)
+  } finally {
+    await page.request.post('/api/logout', { headers: await csrf(page) })
+    await grill.close()
   }
 })
